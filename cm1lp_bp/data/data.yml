@@ -1,0 +1,13 @@
+schema_version: 1.0
+default_profile: mixed_text_data
+profiles:
+  mixed_text_data:
+    policy:
+      retry_attempts: 2
+      timeout: 60
+      size_tolerance_bytes: 0
+    data:
+    - name: namelist
+      source_type: backpack
+      source: data/namelist.input
+      target_location: namelist.input

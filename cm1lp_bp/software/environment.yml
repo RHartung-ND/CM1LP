@@ -1,0 +1,4 @@
+name: cm1lp_bp
+channels:
+- conda-forge
+dependencies:
