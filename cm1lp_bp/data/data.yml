@@ -11,3 +11,7 @@ profiles:
       source_type: backpack
       source: data/namelist.input
       target_location: namelist.input
+    - name: namelist_template
+      source_type: backpack
+      source: data/namelist.tmpl
+      target_location: namelist.tmpl

@@ -1,0 +1,18 @@
+{
+  "define": {
+      "drop_mult": [1, 10, 100, 1000],
+  },
+  "rules": [
+    {
+      "command": format("cm1lp_bp.sh -d %d", drop),
+      "outputs": [
+        format("cm1lp_bp_%d/", drop),
+      ],
+      "inputs": [
+        format("namelist_%d.input", drop),
+        "cm1lp_bp.sh",
+        "cm1.exe"
+      ],
+    } for drop in drop_mult,
+  ]
+}
