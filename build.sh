@@ -1,3 +1,6 @@
+set -euo pipefail 
+
+module purge
 module load intelmpi
 module load cuda
 module load intel

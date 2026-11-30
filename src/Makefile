@@ -202,7 +202,8 @@ endif
 ifeq (${USE_MPI_L},true)
     DM           += -DMPI
     #override FC  = mpif90
-    override FC  = mpifort -fc=ifx -fno-lto
+    MPIFC ?= mpiifx
+    override FC  = $(MPIFC) -fno-lto
 endif
 
 $(info $$DEBUG_L is [${DEBUG_L}])
