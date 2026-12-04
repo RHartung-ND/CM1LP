@@ -1,20 +1,19 @@
 {
   "define": {
       "drop_mult": [1, 10, 100, 1000],
-      "griddimensions": [16, 32, 64, 128]
-      "ppnodes": [1, 2, 8, 16, 32]
-      "timax": [1800.0, 3600.0, 7200.0]
+      "griddimensions": [16, 32, 64, 128],
+      "ppnodes": [1, 2, 8, 16, 32],
+      "timax": [1800.0, 3600.0, 7200.0],
   },
   "rules": [
     {
-      "command": format("cm1lp_bp.sh -d %d -g %d -p %d -t %f", drop, gdim, pnodes, t),
+      "command": format("./cm1lp_init.sh -d %d -g %d -p %d -t %f", drop, gdim, pnodes, t),
       "outputs": [
-        format("cm1lp_bp_%d/", drop),
+		format("cm1lp_bp_%d_%d_%d_%f", drop, gdim, pnodes, t),
       ],
       "inputs": [
-        format("namelist_%d.input", drop),
-        "cm1lp_bp.sh",
-        "cm1.exe"
+        "./cm1lp_init.sh",
+        "./cm1.exe"
       ],
     } for drop in drop_mult for gdim in griddimensions for pnodes in ppnodes for t in timax
   ]
