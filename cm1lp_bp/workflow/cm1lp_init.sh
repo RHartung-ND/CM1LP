@@ -50,4 +50,4 @@ module load cuda
 module load intel
 module load netcdf
 
-mpirun -n 16 $(pwd)/cm1.exe
+mpirun -n "${PP_NODES}" $(pwd)/cm1.exe
