@@ -1,0 +1,123 @@
+#!/bin/python3
+import os, datetime, pathlib, sys, shutil, argparse, subprocess, re
+
+now = datetime.datetime.now().strftime('%d.%m.%y-%H.%M.%S')
+
+def submit_template(num_cores, log_path, results_path):
+    submit = f"""\
+# submit_cm1.submit
+
+executable              = /bin/bash
+arguments               = {results_path}/cm1.run
+transfer_executable     = false
+getenv                  = true
+
+# Resource requests
+request_memory          = {num_cores * 6} GB
+request_cpus            = {num_cores}
+
+# Logging and output
+output                  = {log_path}/cm1lp.$(Cluster).$(Process).out
+error                   = {log_path}/cm1lp.$(Cluster).$(Process).err
+log                     = {log_path}/cm1lp.$(Cluster).log
+
+# File transfer settings
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+preserve_relative_paths = True
+transfer_input_files    = {results_path}
+transfer_output_files   = run
+
+queue
+    """
+
+    return submit
+
+def run_template(num_cores, results_path):
+    run = f"""\
+#!/bin/bash
+
+set -euo pipefail
+
+cd "{results_path}"
+
+chmod +x cm1.exe
+
+module purge
+module load intelmpi
+module load intel
+module load netcdf/4.9.2/intel/24.2
+
+mpirun -n {num_cores} ./cm1.exe
+"""
+    return run
+
+def update_drop_mult(dmult, results_path):
+    namelist_path = pathlib.Path(results_path) / "namelist.input"
+    content = namelist_path.read_text(encoding="utf-8")
+
+    pattern = re.compile(
+        r"^(\s*drop_mult\s*=\s*)([^,\r\n#]+)(.*)$",
+        flags=re.MULTILINE,
+    )
+
+    new_content, count = pattern.subn(rf"\g<1>{dmult}\3", content, count=1)
+    if count == 0:
+        raise ValueError(f"Could not find 'drop_mult' in {namelist_path}")
+
+    namelist_path.write_text(new_content, encoding="utf-8")
+
+def main():
+    drop_mult = args.drop_mult
+    for num_cores in [4, 8, 16, 32, 64, 128]:
+        result_dir = f"results/{now}/{num_cores}"
+        log_dir    = f"logs/{now}/{num_cores}"
+
+        os.makedirs(result_dir, exist_ok=True)
+        os.makedirs(log_dir, exist_ok=True)
+
+        # File path
+        a = pathlib.Path("run/cm1.exe")
+        if not a.exists():
+            print("CM1 executable does not exist. Please compile the code first.")
+            sys.exit(1)
+
+        a = pathlib.Path("run/namelist.input")
+        if not a.exists():
+            print("namelist.input does not exist. Please put it in the run folder.")
+            sys.exit(1)
+
+        shutil.copyfile("run/cm1.exe", f"{result_dir}/cm1.exe")
+        shutil.copyfile("run/namelist.input", f"{result_dir}/namelist.input")
+
+        os.getcwd()
+
+        submit = submit_template(num_cores, log_dir, result_dir)
+        run = run_template(num_cores, result_dir)
+        update_drop_mult(drop_mult, result_dir)
+
+        with open(f"{result_dir}/cm1lp.submit", 'w') as file:
+            file.write(submit)
+
+        with open(f"{result_dir}/cm1.run", 'w') as file:
+            file.write(run)
+
+        cmd = [
+            "condor_submit",
+            f"{result_dir}/cm1lp.submit"
+        ]
+
+        subprocess.Popen(
+            cmd
+        )
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Condor submit generator.")
+    parser.add_argument(
+        "--drop_mult",
+        type=float,
+        default=1.0,
+        help="Dropout multiplier (default: 1.0)",
+    )
+    args = parser.parse_args()
+    main()
