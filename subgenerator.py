@@ -52,18 +52,32 @@ mpirun -n {num_cores} ./cm1.exe
 """
     return run
 
-def update_drop_mult(dmult, results_path):
+def update_namelist(results_path, items_to_update):
     namelist_path = pathlib.Path(results_path) / "namelist.input"
     content = namelist_path.read_text(encoding="utf-8")
 
+    dmult = items_to_update[0]
+    ppnodes = items_to_update[1]
+
+    # update drop multiplier
     pattern = re.compile(
         r"^(\s*drop_mult\s*=\s*)([^,\r\n#]+)(.*)$",
         flags=re.MULTILINE,
     )
 
     new_content, count = pattern.subn(rf"\g<1>{dmult}\3", content, count=1)
+
     if count == 0:
         raise ValueError(f"Could not find 'drop_mult' in {namelist_path}")
+
+# update parallel processing nodes
+    pattern = re.compile(
+        r"^(\s*ppnode\s*=\s*)([^,\r\n#]+)(.*)$",
+        flags=re.MULTILINE,
+    )
+    new_content, count = pattern.subn(rf"\g<1>{ppnodes}\3", new_content, count=1)
+    if count == 0:
+        raise ValueError(f"Could not find 'ppnode' in {namelist_path}")
 
     namelist_path.write_text(new_content, encoding="utf-8")
 
@@ -94,7 +108,7 @@ def main():
 
         submit = submit_template(num_cores, log_dir, result_dir)
         run = run_template(num_cores, result_dir)
-        update_drop_mult(drop_mult, result_dir)
+        update_namelist(result_dir, [drop_mult, num_cores])
 
         with open(f"{result_dir}/cm1lp.submit", 'w') as file:
             file.write(submit)
