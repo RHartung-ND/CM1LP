@@ -102,14 +102,21 @@ def main():
         with open(f"{result_dir}/cm1.run", 'w') as file:
             file.write(run)
 
-        cmd = [
-            "condor_submit",
-            f"{result_dir}/cm1lp.submit"
-        ]
-
-        subprocess.Popen(
-            cmd
+        result = subprocess.run(
+            ["condor_submit", f"{result_dir}/cm1lp.submit"],
+            capture_output=True,
+            text=True,
+            check=True,
         )
+
+        match = re.search(r"cluster (\d+)", result.stdout)
+        if not match:
+            raise RuntimeError(f"Could not find job number in output: {result.stdout!r}")
+
+        job_number = match.group(1)
+
+        print(f"Submitting a run with {num_cores} cores, job number {job_number}, and a drop multiplier of {drop_mult}...")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Condor submit generator.")
