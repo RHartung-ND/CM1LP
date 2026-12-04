@@ -1,9 +1,9 @@
 {
   "define": {
       "drop_mult": [1, 10, 100, 1000],
-      "griddimensions": [16, 32, 64, 128],
-      "ppnodes": [1, 2, 8, 16, 32],
-      "timax": [1800.0, 3600.0, 7200.0],
+      "griddimensions": [128],
+      "ppnodes": [16, 32, 64, 128],
+      "timax": [3600.0],
   },
   "rules": [
     {
