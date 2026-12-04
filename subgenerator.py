@@ -116,6 +116,18 @@ def main():
         with open(f"{result_dir}/cm1.run", 'w') as file:
             file.write(run)
 
+        try:
+            print("--"*8)
+            print(f"About to submit a run with {num_cores} cores and a drop multiplier of {drop_mult}...")
+            option = input("Would you like to continue? [y]/n: ").strip().lower()
+            if option == "n":
+                continue
+            elif option not in ("y", ""):
+                print(f"Unknown input: {option}")
+                continue  # Prevents submitting on invalid input
+        except Exception:
+            print("Bad input. Please input either \"y\" or \"n\"")
+
         result = subprocess.run(
             ["condor_submit", f"{result_dir}/cm1lp.submit"],
             capture_output=True,
@@ -130,6 +142,9 @@ def main():
         job_number = match.group(1)
 
         print(f"Submitting a run with {num_cores} cores, job number {job_number}, and a drop multiplier of {drop_mult}...")
+
+        print("--"*8)
+        print()
 
 
 if __name__ == "__main__":
