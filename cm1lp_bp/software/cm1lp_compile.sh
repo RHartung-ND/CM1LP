@@ -12,3 +12,5 @@ cd ..
 cd CM1LP
 git checkout codex-branch
 make -C src -j 8 FC=mpiifx USE_MPI=true USE_NETCDF=true
+
+cp ./run/cm1.exe $CONDA_PREFIX/bin/.

@@ -13,7 +13,7 @@
       ],
       "inputs": [
         "./cm1lp_init.sh",
-        "./cm1.exe"
+        "cm1.exe"
       ],
     } for drop in drop_mult for gdim in griddimensions for pnodes in ppnodes for t in timax
   ]

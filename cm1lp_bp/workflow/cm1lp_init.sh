@@ -50,4 +50,4 @@ module load cuda
 module load intel
 module load netcdf
 
-mpirun -n 32 $(pwd)/cm1.exe
+mpirun -n 32 $(CONDA_PREFIX)/bin/cm1.exe
