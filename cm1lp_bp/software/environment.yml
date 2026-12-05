@@ -10,4 +10,5 @@ dependencies:
   - make >=4.4.1,<5
   - dpcpp_linux-64 >=2026.2.0,<2027
   - dpcpp-cpp-rt >=2026.2.0,<2027
+  - ndcctools >=7.17.7,<8
 post_install_script: cm1lp_compile.sh
