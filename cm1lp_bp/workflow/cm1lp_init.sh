@@ -38,16 +38,15 @@ dirname="cm1lp_bp_${DROP_MULT}_${GRIDDIMENSION}_${PP_NODES}_${T_IMAX}"
 
 mkdir "${dirname}"
 cd "${dirname}"
-cp ../cm1.exe .
 sed "s/@DMULT_VAR/${DROP_MULT}/g" ../namelist.tmpl > namelist.input.a
 sed "s/@PP_NODES/${PP_NODES}/g" ./namelist.input.a > namelist.input.b
 sed "s/@T_IMAX/${T_IMAX}/g" ./namelist.input.b > namelist.input.c
 sed "s/@GRIDDIMENSION/${GRIDDIMENSION}/g" ./namelist.input.c > namelist.input
 rm namelist.input.a namelist.input.b namelist.input.c
 
-module load intelmpi
-module load cuda
-module load intel
-module load netcdf
+# module load intelmpi
+# module load cuda
+# module load intel
+# module load netcdf
 
-mpirun -n 32 $(CONDA_PREFIX)/bin/cm1.exe
+mpirun -n 32 ${CONDA_PREFIX}/bin/cm1.exe
