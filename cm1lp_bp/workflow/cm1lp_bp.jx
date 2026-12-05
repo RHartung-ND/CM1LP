@@ -4,6 +4,7 @@
       "griddimensions": [128],
       "ppnodes": [32],
       "timax": [360.0],
+      "cprefix": "",
   },
   "rules": [
     {
@@ -13,7 +14,7 @@
       ],
       "inputs": [
         "./cm1lp_init.sh",
-        "cm1.exe"
+        format("%s/bin/cm1.exe", cprefix),
       ],
     } for drop in drop_mult for gdim in griddimensions for pnodes in ppnodes for t in timax
   ]
