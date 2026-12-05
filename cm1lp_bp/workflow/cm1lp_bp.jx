@@ -2,8 +2,8 @@
   "define": {
       "drop_mult": [1, 10, 100, 1000],
       "griddimensions": [128],
-      "ppnodes": [16, 32, 64, 128],
-      "timax": [3600.0],
+      "ppnodes": [32],
+      "timax": [360.0],
   },
   "rules": [
     {

@@ -1,0 +1,13 @@
+#!/bin/bash
+git clone https://github.com/RHartung-ND/CM1LP.git
+
+git clone https://github.com/Unidata/netcdf-fortran/ 
+cd netcdf-fortran
+git checkout v4.6.4
+FC=mpiifx CC=mpiicx cmake -B build -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX" -DCMAKE_PREFIX_PATH="$CONDA_PREFIX" -DENABLE_TESTS=OFF
+make -C build
+make -C build install
+
+cd CM1LP
+git checkout codex-branch
+make -C src -j FC=mpiifx USE_MPI=true USE_NETCDF=true

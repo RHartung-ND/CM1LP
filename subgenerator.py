@@ -26,7 +26,7 @@ should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
 preserve_relative_paths = True
 transfer_input_files    = {results_path}
-transfer_output_files   = run
+transfer_output_files   = {results_path}
 
 queue
     """

@@ -2,4 +2,12 @@ name: cm1lp_bp
 channels:
 - conda-forge
 dependencies:
-  - gcc
+  - ifx_linux-64 >=2026.2.0,<2027
+  - impi-devel >=2021.19.0,<2022
+  - impi_rt >=2021.19.0,<2022
+  - libnetcdf >=4.10.1,<5
+  - cmake >=4.5.1,<5
+  - make >=4.4.1,<5
+  - dpcpp_linux-64 >=2026.2.0,<2027
+  - dpcpp-cpp-rt >=2026.2.0,<2027
+post_install_script: cm1lp_compile.sh

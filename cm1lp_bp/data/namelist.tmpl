@@ -1,9 +1,9 @@
 
  &param0
- nx           =    @GRIDDIMENSION, !Grid x size (?)
- ny           =    @GRIDDIMENSION, !Grid y size (?)
- nz           =    @GRIDDIMENSION, !Grid z size (?)
- ppnode       =      @PP_NODES, !Parallel processing nodes (?)
+ nx           =    128, !Grid x size (?)
+ ny           =    128, !Grid y size (?)
+ nz           =    128, !Grid z size (?)
+ ppnode       =      32, !Parallel processing nodes (?)
  timeformat   =       1,
  timestats    =       1,
  terrain_flag = .false.,
@@ -15,7 +15,7 @@
  dy     =    0.015625,
  dz     =    0.0078125,
  dtl    =   0.005,
- timax  = @T_IMAX, !Amount of time to simulate
+ timax  = 360.0, !Amount of time to simulate
  run_time =  -999.9,
  tapfrq =   1000.0,
  rstfrq = 1000.0,
