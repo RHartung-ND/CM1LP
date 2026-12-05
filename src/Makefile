@@ -203,7 +203,7 @@ ifeq (${USE_MPI_L},true)
     DM           += -DMPI
     #override FC  = mpif90
     MPIFC ?= mpiifx
-	override FC = $(MPIFC) -fno-lto -I${CONDA_PREFIX}/include/mpi -L${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot/usr/lib64/ -L${CONDA_PREFIX}/lib/ -Wl,-rpath-link,${CONDA_PREFIX}/lib -Wl,-rpath,${CONDA_PREFIX}/lib --sysroot=${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot -Wl,-rpath-link,${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot64/lib64 -Wl,-rpath,${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot/lib64 -Wl,-rpath-link,${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot64/lib -Wl,-rpath,${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot/lib
+	override FC = $(MPIFC) -fno-lto 
     OPTS         += -g -O2 -march=core-avx2 -assume byterecl -fp-model precise -ftz -init=snan,arrays -traceback -no-fma 
     CPP          += cpp -C -P -traditional -Wno-invalid-pp-token -ffreestanding
 endif
