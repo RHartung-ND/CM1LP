@@ -4,9 +4,11 @@ import os, datetime, pathlib, sys, shutil, argparse, subprocess, re
 now = datetime.datetime.now().strftime('%d.%m.%y-%H.%M.%S')
 
 def submit_template(num_cores, log_path, results_path):
-    memory_req = num_cores * 8
+    memory_req = num_cores * 16
     if (memory_req > 64):
         memory_req = 64
+    if num_cores < 16:
+        num_cores = 16
     submit = f"""\
 # submit_cm1.submit
 
