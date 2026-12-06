@@ -4,6 +4,9 @@ import os, datetime, pathlib, sys, shutil, argparse, subprocess, re
 now = datetime.datetime.now().strftime('%d.%m.%y-%H.%M.%S')
 
 def submit_template(num_cores, log_path, results_path):
+    memory_req = num_cores * 8
+    if (memory_req > 64):
+        memory_req = 64
     submit = f"""\
 # submit_cm1.submit
 
@@ -13,7 +16,7 @@ transfer_executable     = false
 getenv                  = true
 
 # Resource requests
-request_memory          = {num_cores * 6} GB
+request_memory          = {memory_req} GB
 request_cpus            = {num_cores}
 
 # Logging and output
