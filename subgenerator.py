@@ -7,6 +7,7 @@ def submit_template(num_cores, log_path, results_path):
     memory_req = num_cores * 16
     if (memory_req > 64):
         memory_req = 64
+    memory_req = 256 # needed because otherwise mellanox fails
     if num_cores < 16:
         num_cores = 16
     submit = f"""\
@@ -20,6 +21,7 @@ getenv                  = true
 # Resource requests
 request_memory          = {memory_req} GB
 request_cpus            = {num_cores}
+request_disk            = 1 GB
 
 # Logging and output
 output                  = {log_path}/cm1lp.$(Cluster).$(Process).out
@@ -88,7 +90,7 @@ def update_namelist(results_path, items_to_update):
 
 def main():
     drop_mult = args.drop_mult
-    for num_cores in [4, 8, 16, 32, 64, 128]:
+    for num_cores in [16, 32, 64, 128]:
         result_dir = f"results/{now}/{num_cores}c_{drop_mult}dm"
         log_dir    = f"logs/{now}/{num_cores}c_{drop_mult}dm"
 

@@ -15,7 +15,7 @@
  dy     =    0.015625,
  dz     =    0.0078125,
  dtl    =   0.005,
- timax  = 200.0, !Amount of time to simulate
+ timax  = 360.0, !Amount of time to simulate
  run_time =  -999.9,
  tapfrq =   1000.0,
  rstfrq = 1000.0,
