@@ -84,8 +84,8 @@ def update_namelist(results_path, items_to_update):
 def main():
     drop_mult = args.drop_mult
     for num_cores in [4, 8, 16, 32, 64, 128]:
-        result_dir = f"results/{num_cores}c_{drop_mult}dm/{now}/"
-        log_dir    = f"logs/{num_cores}c_{drop_mult}dm/{now}/"
+        result_dir = f"results/{now}/{num_cores}c_{drop_mult}dm"
+        log_dir    = f"logs/{now}/{num_cores}c_{drop_mult}dm"
 
         os.makedirs(result_dir, exist_ok=True)
         os.makedirs(log_dir, exist_ok=True)
