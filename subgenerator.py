@@ -4,9 +4,9 @@ import os, datetime, pathlib, sys, shutil, argparse, subprocess, re
 now = datetime.datetime.now().strftime('%d.%m.%y-%H.%M.%S')
 
 def submit_template(num_cores, log_path, results_path):
-    memory_req = num_cores * 16
-    if (memory_req > 64):
-        memory_req = 64
+    # memory_req = num_cores * 16
+    # if (memory_req > 64):
+    #     memory_req = 64
     memory_req = 256 # needed because otherwise mellanox fails
     if num_cores < 16:
         num_cores = 16
@@ -30,7 +30,7 @@ log                     = {log_path}/cm1lp.$(Cluster).log
 
 # File transfer settings
 should_transfer_files   = YES
-when_to_transfer_output = ON_EXIT
+when_to_transfer_output = ON_EXIT_OR_EVICT
 preserve_relative_paths = True
 transfer_input_files    = {results_path}
 transfer_output_files   = {results_path}

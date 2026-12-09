@@ -1,14 +1,14 @@
 #!/bin/bash
 
-GRIDDIMENSION=16
+GRIDDIMENSION=128
 DROP_MULT=100
 PP_NODES=1
-T_IMAX=10.0
+TIMAX=10.0
 
 while [[ $# -gt 0 ]]; do
     case $1 in
         -t|--time_max)
-            T_IMAX="$2"
+            TIMAX="$2"
             shift
             shift
             ;;
@@ -34,13 +34,14 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-dirname="cm1lp_bp_${DROP_MULT}_${GRIDDIMENSION}_${PP_NODES}_${T_IMAX}"
+dirname="cm1lp_bp_${DROP_MULT}_${GRIDDIMENSION}_${PP_NODES}_${TIMAX}"
 
 mkdir "${dirname}"
 cd "${dirname}"
+mkdir "run"
 sed "s/@DMULT_VAR/${DROP_MULT}/g" ../namelist.tmpl > namelist.input.a
 sed "s/@PP_NODES/${PP_NODES}/g" ./namelist.input.a > namelist.input.b
-sed "s/@T_IMAX/${T_IMAX}/g" ./namelist.input.b > namelist.input.c
+sed "s/@TIMAX/${TIMAX}/g" ./namelist.input.b > namelist.input.c
 sed "s/@GRIDDIMENSION/${GRIDDIMENSION}/g" ./namelist.input.c > namelist.input
 rm namelist.input.a namelist.input.b namelist.input.c
 
