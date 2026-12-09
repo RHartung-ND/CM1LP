@@ -3,7 +3,7 @@
 GRIDDIMENSION=128
 DROP_MULT=100
 PP_NODES=1
-TIMAX=10.0
+TIMAX=200.0
 
 while [[ $# -gt 0 ]]; do
     case $1 in
