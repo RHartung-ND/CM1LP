@@ -15,7 +15,7 @@ make -C build install
 cd ..
 
 cd CM1LP
-git checkout codex-branch
+git checkout backpack
 make -C src -j 8 FC=mpiifx USE_MPI=true USE_NETCDF=true
 
 # module load intelmpi
