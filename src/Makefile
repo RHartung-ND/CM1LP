@@ -45,11 +45,17 @@ DM            =
 OMP           =
 DP            =
 OPTS          =
-CPP           =
 OUTPUTINC     =
 OUTPUTLIB     =
 OUTPUTOPT     =
 LINKOPTS      =
+
+#-----------------------------------------------------------------------------
+#  Preprocessor: set ONCE here. Do not append to CPP anywhere else.
+#  (Appending it twice made cpp treat the .F source as its OUTPUT file,
+#   which truncated/overwrote the original sources.)
+#-----------------------------------------------------------------------------
+CPP           = cpp -C -P -traditional -Wno-invalid-pp-token -ffreestanding
 
 #-----------------------------------------------------------------------------
 #                      NETCDF SECTION
@@ -61,8 +67,11 @@ LINKOPTS      =
 ifeq (${USE_NETCDF_L},true)
     OUTPUTINC    += -I$(NETCDFBASE)/include
     OUTPUTLIB    += -L$(NETCDFBASE)/lib
+    ## Disabled cuz we build our own
+    # OUTPUTINC    += -I$(NETCDFBASE)/include
+    # OUTPUTLIB    += -L$(NETCDFBASE)/lib
     OUTPUTOPT    += -DNETCDF -DNCFPLUS
-    LINKOPTS     += -lnetcdf -lnetcdff
+    LINKOPTS     += -lnetcdff -lnetcdf
 endif
 
 #-----------------------------------------------------------------------------
@@ -77,7 +86,6 @@ endif
 #-----------------------------------------------------------------------------
 ifeq (${FC},nvfortran)
     OPTS         += -Mfree -Ktrap=none -Mautoinline -Minline=reshape -Kieee -Mnofma
-    CPP          += cpp -C -P -traditional -Wno-invalid-pp-token -ffreestanding
     ifeq (${DEBUG_L},true)
          OPTS    += -g -O0
          DM      += -D_B4B
@@ -100,11 +108,11 @@ ifeq (${FC},nvfortran)
                 OPTS += -acc -gpu=cc70,lineinfo,nofma,autocompare,math_uniform
             endif
         else
-            # Potentially interesting non-default compiler flags:: 
+            # Potentially interesting non-default compiler flags::
             #     -Minfo=accel    Provides verbose output for accelerator compilation phase
             #     -Mpcast         Enables the use of PCAST functionality
             ifeq (${GPU_TYPE_L},a100)
-                OPTS += -acc -gpu=cc80,lineinfo,nofma,math_uniform -Minfo=accel -cudalib=cutensor 
+                OPTS += -acc -gpu=cc80,lineinfo,nofma,math_uniform -Minfo=accel -cudalib=cutensor
             else
                 OPTS += -acc -gpu=cc70,lineinfo,nofma,math_uniform -Mpcast -Minfo=accel
             endif
@@ -121,7 +129,6 @@ endif
 #-----------------------------------------------------------------------------
 ifeq (${FC},pgf90)
     OPTS         += -Mfree -Ktrap=none -Mautoinline -Minline=reshape -Kieee -Mnofma
-    CPP          += cpp -C -P -traditional -Wno-invalid-pp-token -ffreestanding
     ifeq (${DEBUG_L},true)
          OPTS    += -g -O0
          DM      += -D_B4B
@@ -151,13 +158,12 @@ endif
 #-----------------------------------------------------------------------------
 
 #-----------------------------------------------------------------------------
-#  Intel compiler
+#  Intel compilers (classic ifort and LLVM-based ifx, plain or MPI wrappers)
 #-----------------------------------------------------------------------------
-ifeq (${FC},ifort)
+ifneq ($(filter ifort ifx mpiifort mpiifx,${FC}),)
     # replace -xHost with -march=core-avx2 to make sure the same code builds on
-    # both Intel and AMD CPUs 
-    OPTS         += -g -O2 -march=core-avx2 -assume byterecl -fp-model precise -ftz -init=snan,arrays -traceback -no-fma 
-    CPP          += cpp -C -P -traditional -Wno-invalid-pp-token -ffreestanding
+    # both Intel and AMD CPUs
+    OPTS         += -g -O2 -march=core-avx2 -assume byterecl -fp-model precise -ftz -init=snan,arrays -traceback -no-fma
     ifeq (${USE_OPENMP_L},true)
         OPTS     += -qopenmp
         OMP      += -DOPENMP
@@ -169,7 +175,6 @@ endif
 #-----------------------------------------------------------------------------
 ifeq (${FC},gfortran)
     OPTS         += -ffree-form -ffree-line-length-none -O2 -finline-functions
-    CPP          += cpp -C -P -traditional -Wno-invalid-pp-token -ffreestanding
     ifeq (${USE_OPENMP_L},true)
         OPTS     += -fopenmp
         OMP      += -DOPENMP
@@ -182,7 +187,6 @@ endif
 ifeq (${FC},ftn)
     OPTS         += -O2 -Ovector2 -Oscalar2 -Othread2
     #LINKOPTS     += -lfast_mv
-    CPP          += cpp -C -P -traditional -Wno-invalid-pp-token -ffreestanding
     ifeq (${USE_OPENMP_L},true)
         OPTS     += -h omp
         OMP      += -DOPENMP
@@ -193,19 +197,23 @@ ifeq (${FC},ftn)
         OPTS     += -h acc
         DM       += -D_OPENACC
     endif
-
 endif
 
 #-----------------------------------------------------------------------------
 #  Distributed memory (MPI)
+#  Only sets the MPI define and the MPI compiler wrapper. Compiler flags come
+#  from the compiler sections above; the Intel flags are used as a fallback
+#  only if no compiler section matched (preserves the previous behaviour
+#  without duplicating anything).
 #-----------------------------------------------------------------------------
 ifeq (${USE_MPI_L},true)
     DM           += -DMPI
-    #override FC  = mpif90
     MPIFC ?= mpiifx
-	override FC = $(MPIFC) -fno-lto 
-    OPTS         += -g -O2 -march=core-avx2 -assume byterecl -fp-model precise -ftz -init=snan,arrays -traceback -no-fma 
-    CPP          += cpp -C -P -traditional -Wno-invalid-pp-token -ffreestanding
+    ifeq ($(strip ${OPTS}),)
+        OPTS     += -g -O2 -march=core-avx2 -assume byterecl -fp-model precise -ftz -init=snan,arrays -traceback -no-fma
+    endif
+    # override FC = $(MPIFC) -fno-lto
+    # override FC = $(MPIFC) -fno-lto -I${CONDA_PREFIX}/include/mpi -L${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot/usr/lib64/ -L${CONDA_PREFIX}/lib/ -Wl,-rpath-link,${CONDA_PREFIX}/lib -Wl,-rpath,${CONDA_PREFIX}/lib --sysroot=${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot -Wl,-rpath-link,${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot64/lib64 -Wl,-rpath,${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot/lib64 -Wl,-rpath-link,${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot64/lib -Wl,-rpath,${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot/lib -Wl,--sysroot=${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot -Wl,-rpath-link,${CONDA_PREFIX}/x86_64-conda-linux-gnu/sysroot -Wl,--verbose -v
 endif
 
 $(info $$DEBUG_L is [${DEBUG_L}])
@@ -233,7 +241,7 @@ SRC   = cm1.F \
 	cm1libs.F \
 	comm.F \
 	comm_droplet.F \
-        bcast.F \
+	bcast.F \
 	testcase_simple_phys.F \
 	diff2.F \
 	eddy_recycle.F \
@@ -307,7 +315,7 @@ SRC   = cm1.F \
 	module_sf_myjsfc.F
 
 #SRC_NVTX = nvtx_mod.F
-SRC_NVTX = 
+SRC_NVTX =
 
 OBJS = $(addsuffix .o, $(basename $(SRC)))
 OBJS_OPENACC = $(addsuffix .o, $(basename $(SRC_NVTX)))
@@ -326,23 +334,26 @@ AR      = ar cru
 all : cm1
 
 #			$(FC) $(OBJS) $(FFLAGS) $(OUTPUTINC) $(OUTPUTLIB) $(LINKOPTS) -o ../run/cm1.exe
-cm1:			$(OBJS)
-			$(FC) $(LINKOPTS) $(FFLAGS) $(OBJS) $(OUTPUTINC) $(OUTPUTLIB) -o ../run/cm1.exe
-			$(AR) onefile.F $(SRC)
-			mv onefile.F ../run
+cm1: $(OBJS)
+	mkdir -p ../bin
+	$(FC) $(FFLAGS) $(OBJS) $(OUTPUTINC) $(OUTPUTLIB) $(LINKOPTS) -o ../bin/cm1.exe
+	$(AR) onefile.F $(SRC)
+	mv onefile.F ../bin
 
+# Output file is named explicitly with -o, so a malformed command line
+# makes cpp fail instead of silently writing over the .F source.
 %.f90: %.F
-			$(CPP) $(DM) $(DP) $(ADV) $(OUTPUTOPT) $< > $@
+	$(CPP) $(DM) $(DP) $(ADV) $(OUTPUTOPT) $< -o $@
 
 $(OBJS): %.o: %.f90
-			$(FC) $(FFLAGS) $(OUTPUTINC) -c $<
+	$(FC) $(FFLAGS) $(OUTPUTINC) -c $<
 
 code:
-			$(AR) onefile.F $(SRC)
-			mv onefile.F ../run
+	$(AR) onefile.F $(SRC)
+	mv onefile.F ../bin
 
 clean:
-			rm -f *.f90 *.o *.a *.mod
+	rm -f *.f90 *.o *.a *.mod
 
 # DEPENDENCIES : only dependencies after this line (don't remove the word DEPENDENCIES)
 
@@ -365,7 +376,7 @@ hifrq.o: input.o constants.o cm1libs.o adv_routines.o ib_module.o writeout_nc.o 
 ib_module.o: input.o constants.o bc.o comm.o
 init3d.o:  constants.o input.o misclibs.o cm1libs.o bc.o comm.o module_mp_nssl_2mom.o poiss.o parcel.o ib_module.o turb.o mersennetwister_mod.o droplet.o
 init_physics.o: constants.o input.o sfclay.o sfclayrev.o slab.o radtrns3d.o irrad3d.o goddard.o module_ra_rrtmg_lw.o module_ra_rrtmg_sw.o module_sf_gfdl.o module_sf_mynn.o module_bl_mynn.o module_sf_myjsfc.o
-init_surface.o: constants.o input.o oml.o 
+init_surface.o: constants.o input.o oml.o
 init_terrain.o: constants.o input.o bc.o comm.o adv_routines.o
 interp_routines.o: constants.o input.o
 irrad3d.o: radlib3d.o

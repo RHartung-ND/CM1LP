@@ -7,7 +7,7 @@
             droplet_coalescence_driver,project_droplet_qc_effc, &
             droplet_diag,initialize_droplet_histograms, &
             report_droplet_solver_diagnostics, &
-            write_drop_traj, &
+            write_drop_traj,write_drop_snapshot_nc, &
             check_droplet_ownership,particle_seed,ngidx, &
             kohler_equil_radius,lognormal_droplet,bomex_lognormal_droplet, &
             bomex_logspaced_droplet, &
@@ -612,7 +612,7 @@
       logical :: msk(nparcelsLocal)
 
       logical, parameter :: verbose=.false.
-      integer :: errcode
+      integer :: errcode,current_rank
       integer(i8) :: nactive_new
       integer :: badActive, firstBad, lastBad
       integer :: badCompact, firstBadCompact, lastBadCompact
@@ -844,8 +844,9 @@
     dlogsig_gt2 = 0
     dlogsig_gt5 = 0
 
+    current_rank = myid
     !JMD WARNING: Loop does not yet match CPU version.
-    !$acc parallel default(present)
+    !$acc parallel default(present) firstprivate(current_rank)
     !$acc loop gang vector private(dlogsig_abs,dlogsig_valid,background_reinject_slot,population_slot) &
     !$acc reduction(+:num_fallout,num_fallout_reinject) reduction(max:errcode) &
     !$acc reduction(+:dlogsig_sum,dlogsig_count,dlogsig_gt05,dlogsig_gt1,dlogsig_gt2,dlogsig_gt5) &
@@ -963,7 +964,7 @@
       seed_base = mod(abs(int(pidx,i8))*1000003_i8,2147483647_i8)
       seed_base = mod(seed_base + abs(int(procidx,i8))*9176_i8,2147483647_i8)
 
-      call BE_integration (dt,dbldt,nstep,mtime,np,pidx,procidx,seed_base,pdata,pdata_locind,xf,yf,zf, &
+      call BE_integration (dt,dbldt,nstep,mtime,np,pidx,procidx,current_rank,seed_base,pdata,pdata_locind,xf,yf,zf, &
                            iflag,jflag, &
                            x3d,y3d,z3d,sig3d,uval,vval,wval,qval, &
                            khhval,khvval,dkhvdzval, &
@@ -3367,7 +3368,7 @@
 
 !----------------------------------------------------------------------
 
-   subroutine BE_integration(dt,dbldt,nstep,mtime,np,pidx,procidx,seed_base,pdata,pdata_locind,xf,yf,zf, &
+   subroutine BE_integration(dt,dbldt,nstep,mtime,np,pidx,procidx,current_rank,seed_base,pdata,pdata_locind,xf,yf,zf, &
                              iflag,jflag, &
                              x3d,y3d,z3d,sig3d,uval,vval,wval,qval, &
                              khhval,khvval,dkhvdzval, &
@@ -3386,7 +3387,7 @@
           prz,pru,prv, &
           prw,prt,prqv,prprs,prrho,pract,prtime,prmult,ni,nj,mywest, &
           mysw,mynw,myeast,myse,myne,mysouth,mynorth,nparcelsLocal, &
-          myid,dx,dy,pi_sp,pi_dp,ngxy,nbc,sbc,ebc,wbc,tsk0,drop_evap,drop_sgs_opt, &
+          dx,dy,pi_sp,pi_dp,ngxy,nbc,sbc,ebc,wbc,tsk0,drop_evap,drop_sgs_opt, &
           drop_stability_diag
       use constants , only : rhow,rhow_dp,rho_solute,undefined_index,cpl,cpl_dp,cp_dp,i8
       use comm_module
@@ -3399,7 +3400,7 @@
       real, intent(in), dimension(ib:ie+1) :: xf
       real, intent(in), dimension(jb:je+1) :: yf
       real, intent(in), dimension(ib:ie,jb:je,kb:ke+1) :: zf
-      integer, intent(in) :: nstep,np,pidx,procidx,iflag,jflag
+      integer, intent(in) :: nstep,np,pidx,procidx,current_rank,iflag,jflag
       integer(i8), intent(in) :: seed_base
       logical, intent(in) :: debug
       real, intent(inout) :: x3d,y3d,z3d,sig3d
@@ -3668,7 +3669,7 @@
       if (drop_stability_diag.ge.3 .and. &
           abs(tval-pdata(np,prtp)).gt.10.0) then
          print *, 'DROP_DT_DETAIL step=',nstep,' mtime=',mtime, &
-                  ' rank=',myid,' np=',np,' procidx=',procidx,' pidx=',pidx, &
+                  ' rank=',current_rank,' np=',np,' procidx=',procidx,' pidx=',pidx, &
                   ' x=',pdata(np,prx),' y=',pdata(np,pry),' z=',pdata(np,prz), &
                   ' dT=',tval-pdata(np,prtp),' Tf=',tval, &
                   ' Tp=',pdata(np,prtp),' Tp_old=',tp0, &
@@ -6664,6 +6665,214 @@
 
       end subroutine droplet_diag
 
+      subroutine write_drop_snapshot_nc(prec,mtime,pdata)
+      ! One complete active-population snapshot per file.  MPI ranks send
+      ! bounded column chunks; neither a global pdata copy nor a full-rank
+      ! receive buffer is allocated.  Row order is rank/local-storage order,
+      ! not identity: (creation_rank,particle_id) identifies a particle.
+      ! Only fields maintained by the droplet path are selected for output.
+      use input, only : nparcelsLocal,nparcelsLocalActive,npvals,myid,numprocs, &
+          cm1version,prx,pry,prz,prvpx,prvpy,prvpz,prusgs,prvsgs,prwsgs, &
+          prsigsgs,prrp,prrp0,prms,prkap,prtp,prmult,pract,prt,prqv, &
+          prprs,prrho,prpidx,prprocidx,pru,prv,prw,prtime,prpop,prfracb, &
+          prncoll,przs,prsig
+      use constants, only : i8
+#ifdef NETCDF
+      use netcdf
+      use writeout_nc_module, only : disp_err
+#endif
+#ifdef MPI
+      use mpi
+#endif
+      implicit none
+      integer, intent(in) :: prec
+      double precision, intent(in) :: mtime
+      real, intent(in) :: pdata(nparcelsLocal,npvals)
+#ifdef NETCDF
+      integer, parameter :: chunk_size = 65536, snapshot_tag = 28641
+      integer :: ncid,particle_dim,time_var,real_type,rank,nranks,n,iv,j, &
+                 first,nchunk,start_index,nerr,mpi_value_type
+      integer :: varids(npvals)
+      integer, allocatable :: idbuf(:)
+      real, allocatable :: values(:)
+      integer(i8), allocatable :: counts(:)
+      integer(i8) :: total_count,offset,local_first
+      logical :: identity_column
+      character(len=80) :: filename
+      character(len=40) :: names(npvals),units(npvals)
+      character(len=160) :: descriptions(npvals)
+
+      nranks = 1
+#ifdef MPI
+      nranks = numprocs
+      call MPI_TYPE_MATCH_SIZE(MPI_TYPECLASS_REAL,storage_size(1.0)/8,mpi_value_type,nerr)
+      if(nerr.ne.MPI_SUCCESS) call stopcm1
+#endif
+      allocate(counts(nranks))
+      counts(1) = nparcelsLocalActive
+#ifdef MPI
+      call MPI_ALLGATHER(nparcelsLocalActive,1,MPI_INTEGER8,counts,1, &
+                        MPI_INTEGER8,MPI_COMM_WORLD,nerr)
+#endif
+      total_count = sum(counts)
+      ! The netCDF Fortran start/count interface here uses default integers.
+      ! Reject unrepresentable dimensions instead of narrowing silently.
+      if (total_count.gt.int(huge(start_index),i8) .or. &
+          prec.lt.1 .or. prec.gt.999999) then
+         if(myid.eq.0) print *, 'Invalid droplet snapshot count or sequence: ',total_count,prec
+         call stopcm1
+      endif
+      ! Unselected columns remain unnamed and are neither defined nor sent.
+      ! In particular, legacy parcel options may allocate columns that the
+      ! droplet path never fills; those must not appear as physical data.
+      names = ''
+      call field(prx,'x','m','Particle x position in model coordinates')
+      call field(pry,'y','m','Particle y position in model coordinates')
+      call field(prz,'z','m','Particle height above sea level')
+      call field(prvpx,'vpx','m s-1','Particle x velocity')
+      call field(prvpy,'vpy','m s-1','Particle y velocity')
+      call field(prvpz,'vpz','m s-1','Particle vertical velocity')
+      call field(prusgs,'usgs','m s-1','Particle SGS x velocity')
+      call field(prvsgs,'vsgs','m s-1','Particle SGS y velocity')
+      call field(prwsgs,'wsgs','m s-1','Particle SGS vertical velocity')
+      call field(prsigsgs,'sgs_variance','m2 s-2','Previous particle SGS velocity variance')
+      call field(prrp,'radius','m','Current wet particle radius')
+      call field(prrp0,'birth_radius','m','Particle wet radius at birth')
+      call field(prms,'solute_mass','kg','Dry solute mass per physical particle')
+      call field(prkap,'kappa','1','Particle hygroscopicity parameter')
+      call field(prtp,'particle_temperature','K','Particle temperature')
+      call field(prmult,'multiplicity','1','Number of physical particles represented')
+      call field(pract,'active','1','Particle active flag')
+      call field(prt,'air_temperature','K','Stored interpolated air temperature')
+      call field(prqv,'air_qv','kg kg-1','Stored interpolated water vapor mixing ratio')
+      call field(prprs,'air_pressure','Pa','Stored interpolated air pressure')
+      call field(prrho,'air_density','kg m-3','Stored interpolated air density')
+      call field(prpidx,'particle_id','1','Particle ID on its creation rank; pair with creation_rank')
+      call field(prprocidx,'creation_rank','1','MPI rank that created the particle, not current owner')
+      call field(pru,'air_u','m s-1','Stored interpolated air x velocity')
+      call field(prv,'air_v','m s-1','Stored interpolated air y velocity')
+      call field(prw,'air_w','m s-1','Stored interpolated air vertical velocity')
+      call field(prtime,'age','s','Particle residence time since injection')
+      call field(prpop,'population','1','Population label: 0 unset, 1 A, 2 B, 3 mixed')
+      call field(prfracb,'fraction_b','1','Component B fraction of dry solute mass')
+      call field(prncoll,'ancestral_collisions','1','Ancestral collisions per represented physical droplet')
+      call field(przs,'surface_height','m','Terrain height at particle position')
+      call field(prsig,'sigma','m','Particle terrain-following vertical coordinate')
+
+      if(myid.eq.0) then
+         write(filename,'("cm1out_dropdata_",i6.6,".nc")') prec
+         print *, 'Writing ',trim(filename),' particles = ',total_count
+         ! netCDF-4 permits large variables and an empty particle dimension.
+         call disp_err(nf90_create(trim(filename),nf90_netcdf4,ncid),.true.)
+         if(total_count.eq.0_i8) then
+            call disp_err(nf90_def_dim(ncid,'particle',nf90_unlimited,particle_dim),.true.)
+         else
+            call disp_err(nf90_def_dim(ncid,'particle',int(total_count),particle_dim),.true.)
+         endif
+         call disp_err(nf90_def_var(ncid,'time',nf90_double,varid=time_var),.true.)
+         call disp_err(nf90_put_att(ncid,time_var,'units','s'),.true.)
+         call disp_err(nf90_put_att(ncid,time_var,'long_name','Simulation time since model start'),.true.)
+         call disp_err(nf90_put_att(ncid,nf90_global,'CM1_version',trim(cm1version)),.true.)
+         call disp_err(nf90_put_att(ncid,nf90_global,'snapshot_format_version',2),.true.)
+         call disp_err(nf90_put_att(ncid,nf90_global,'particle_count',int(total_count)),.true.)
+         call disp_err(nf90_put_att(ncid,nf90_global,'npvals',npvals),.true.)
+         call disp_err(nf90_put_att(ncid,nf90_global,'particle_field_count',count(names.ne.'')),.true.)
+         call disp_err(nf90_put_att(ncid,nf90_global,'particle_identity', &
+              'Use the pair (creation_rank, particle_id); row order can change between snapshots'),.true.)
+         call disp_err(nf90_put_att(ncid,nf90_global,'state_note', &
+              'All active droplets; only fields maintained by the droplet path are included'),.true.)
+         real_type = nf90_float
+         if(precision(1.0).gt.6) real_type = nf90_double
+         do iv=1,npvals
+            if(names(iv).eq.'') cycle
+            n = real_type
+            if(iv.eq.prpidx.or.iv.eq.prprocidx) n = nf90_int
+            call disp_err(nf90_def_var(ncid,trim(names(iv)),n,(/particle_dim/),varids(iv)),.true.)
+            call disp_err(nf90_put_att(ncid,varids(iv),'units',trim(units(iv))),.true.)
+            call disp_err(nf90_put_att(ncid,varids(iv),'long_name',trim(descriptions(iv))),.true.)
+            call disp_err(nf90_put_att(ncid,varids(iv),'pdata_column',iv),.true.)
+         enddo
+         call disp_err(nf90_enddef(ncid),.true.)
+         call disp_err(nf90_put_var(ncid,time_var,mtime),.true.)
+      endif
+
+      allocate(values(chunk_size),idbuf(chunk_size))
+      !$acc update host(pdata)
+      offset = 0_i8
+      do rank=0,nranks-1
+         local_first = 1_i8
+         do while(local_first.le.counts(rank+1))
+            nchunk = int(min(int(chunk_size,i8),counts(rank+1)-local_first+1_i8))
+            first = int(local_first)
+            start_index = int(offset+local_first)
+            do iv=1,npvals
+               if(names(iv).eq.'') cycle
+               identity_column = iv.eq.prpidx.or.iv.eq.prprocidx
+               if(myid.eq.rank) then
+                  if(identity_column) then
+                     do j=1,nchunk
+                        idbuf(j) = transfer(pdata(first+j-1,iv),0)
+                     enddo
+                  else
+                     values(1:nchunk) = pdata(first:first+nchunk-1,iv)
+                  endif
+               endif
+#ifdef MPI
+               if(rank.ne.0) then
+                  if(myid.eq.rank) then
+                     if(identity_column) then
+                        call MPI_SEND(idbuf,nchunk,MPI_INTEGER,0,snapshot_tag,MPI_COMM_WORLD,nerr)
+                     else
+                        call MPI_SEND(values,nchunk,mpi_value_type,0,snapshot_tag,MPI_COMM_WORLD,nerr)
+                     endif
+                  elseif(myid.eq.0) then
+                     if(identity_column) then
+                        call MPI_RECV(idbuf,nchunk,MPI_INTEGER,rank,snapshot_tag, &
+                                      MPI_COMM_WORLD,MPI_STATUS_IGNORE,nerr)
+                     else
+                        call MPI_RECV(values,nchunk,mpi_value_type,rank,snapshot_tag, &
+                                      MPI_COMM_WORLD,MPI_STATUS_IGNORE,nerr)
+                     endif
+                  endif
+               endif
+#endif
+               if(myid.eq.0) then
+                  if(identity_column) then
+                     call disp_err(nf90_put_var(ncid,varids(iv),idbuf(1:nchunk), &
+                                   start=(/start_index/),count=(/nchunk/)),.true.)
+                  else
+                     call disp_err(nf90_put_var(ncid,varids(iv),values(1:nchunk), &
+                                   start=(/start_index/),count=(/nchunk/)),.true.)
+                  endif
+               endif
+            enddo
+            local_first = local_first+int(nchunk,i8)
+         enddo
+         offset = offset+counts(rank+1)
+      enddo
+      if(myid.eq.0) call disp_err(nf90_close(ncid),.true.)
+      deallocate(values,idbuf,counts)
+#else
+      if(myid.eq.0) print *, 'Droplet snapshots require a build with USE_NETCDF=true'
+      call stopcm1
+#endif
+
+#ifdef NETCDF
+      contains
+
+      subroutine field(column,name,unit,description)
+      integer, intent(in) :: column
+      character(len=*), intent(in) :: name,unit,description
+      if(column.lt.1.or.column.gt.npvals) return
+      names(column) = name
+      units(column) = unit
+      descriptions(column) = description
+      end subroutine field
+
+#endif
+      end subroutine write_drop_snapshot_nc
+
+
       subroutine write_drop_traj(nstep,mtime,pdata)
       use input, only : myid,nparcelsLocal,npvals,nparcelsLocalActive,prpidx,prprocidx,prx,pry,prz,prvpx,prvpy,prvpz,prrp,prtp,prms,prmult,prt,prqv, &
                         prpop,prfracb,prncoll,drop_traj_stride,drop_traj_start,drop_traj_end
@@ -6818,10 +7027,12 @@
 
       ! Both coefficients are odd so common power-of-two strides also mix
       ! the permanent particle index and its originating MPI rank.
-      trajectory_hash = modulo((abs(int(pidx,i8))+1_i8)*1000003_i8 + &
-                               (abs(int(procidx,i8))+1_i8)*91771_i8, &
-                               hash_modulus)
-      selected = modulo(trajectory_hash,int(stride,i8)).eq.0_i8
+      ! The hash input is positive, so MOD gives the same remainder as
+      ! MODULO without NVFORTRAN's host-only 64-bit MODULO routine.
+      trajectory_hash = mod((abs(int(pidx,i8))+1_i8)*1000003_i8 + &
+                            (abs(int(procidx,i8))+1_i8)*91771_i8, &
+                            hash_modulus)
+      selected = mod(int(trajectory_hash),stride).eq.0
 
       end function trajectory_is_selected
 
